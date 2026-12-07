@@ -89,7 +89,7 @@ wheels = [
 ]
 
 [[package]]
-name = "truckml"
+name = "video-monitoramento-ml"
 version = "0.1.0"
 source = { editable = "." }
 

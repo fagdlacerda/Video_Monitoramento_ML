@@ -4,7 +4,7 @@ Guia para a IA que trabalha neste repositório. Leia antes de qualquer tarefa.
 
 ## O projeto
 
-Visão computacional para reconhecer caminhões e classificar o tipo (toco, truck, bitruck, carreta) em imagens de uma câmera de segurança. Nasceu do [Sistema da Draga](https://github.com/fagdlacerda/Sistema-Financeiro). O problema, as métricas e as regras de dados estão em `docs/01-definicao-do-problema.md`.
+Visão computacional para reconhecer caminhões e classificar o tipo (toco, truck, bitruck, carreta) em imagens de uma câmera de segurança. Nasceu do [Sistema da Draga](https://github.com/fagdlacerda/Sistema_Financeiro_Automatizado). O problema, as métricas e as regras de dados estão em `docs/01-definicao-do-problema.md`.
 
 ## Como trabalhar comigo
 

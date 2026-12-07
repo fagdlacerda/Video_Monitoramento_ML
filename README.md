@@ -1,4 +1,4 @@
-# TruckML
+# Video_Monitoramento_ML
 
 Visão computacional para reconhecer caminhões e classificar o tipo deles (toco, truck, bitruck, carreta) a partir das imagens de uma câmera de segurança.
 
@@ -8,7 +8,7 @@ Visão computacional para reconhecer caminhões e classificar o tipo deles (toco
 
 O projeto nasceu numa draga de extração de areia. Os donos são pagos por carga vendida, com um preço diferente para cada tipo de caminhão. Para conferir, eles passam horas revendo as gravações de duas câmeras na estrada de saída, e a maior parte do tempo vai para animais, motos e pessoas. Cada caminhão que passa sem ser visto é uma carga que não é cobrada.
 
-O TruckML é a parte de IA dessa história: ele filtra as imagens e sugere o tipo de cada caminhão, para que os donos só confirmem. O sistema de gestão da draga, que vai receber essas sugestões, está em [Sistema da Draga](https://github.com/fagdlacerda/Sistema-Financeiro).
+O Video_Monitoramento_ML é a parte de IA dessa história: ele filtra as imagens e sugere o tipo de cada caminhão, para que os donos só confirmem. O sistema de gestão da draga, que vai receber essas sugestões, está em [Sistema da Draga](https://github.com/fagdlacerda/Sistema_Financeiro_Automatizado).
 
 ## O problema, em uma imagem
 

@@ -1,7 +1,7 @@
-# TruckML — Definição do problema
+# Video_Monitoramento_ML — Definição do problema
 
 > Passo 1 · Rascunho de 07/12/2026
-> Base: a [pesquisa com os donos](https://github.com/fagdlacerda/Sistema-Financeiro/blob/main/docs/02-discovery.md) e as [histórias de cargas e preços](https://github.com/fagdlacerda/Sistema-Financeiro/blob/main/docs/03-prd.md#e3-cargas-e-preços) do Sistema da Draga, e a [ADR 0001](adr/0001-repositorio-proprio-e-imagens.md).
+> Base: a [pesquisa com os donos](https://github.com/fagdlacerda/Sistema_Financeiro_Automatizado/blob/main/docs/02-discovery.md) e as [histórias de cargas e preços](https://github.com/fagdlacerda/Sistema_Financeiro_Automatizado/blob/main/docs/03-prd.md#e3-cargas-e-preços) do Sistema da Draga, e a [ADR 0001](adr/0001-repositorio-proprio-e-imagens.md).
 
 ## Da pergunta do negócio à pergunta de ML
 

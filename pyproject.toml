@@ -1,5 +1,5 @@
 [project]
-name = "truckml"
+name = "video_monitoramento_ml"
 version = "0.1.0"
 description = "Visão computacional para reconhecer caminhões e classificar o tipo em imagens de câmera de segurança"
 readme = "README.md"
