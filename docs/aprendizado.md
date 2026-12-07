@@ -1,0 +1,94 @@
+# TruckML — Caderno de aprendizado
+
+Conceitos de cada passo, em linguagem simples, com as decisões tomadas e as perguntas que podem aparecer numa entrevista. As respostas ficam escondidas: tente responder antes de abrir.
+
+---
+
+## Passo 1 — Definir o problema
+
+### Aprendizado supervisionado
+
+O modelo aprende a partir de **exemplos com resposta**: uma imagem e o rótulo dela ("truck"). Depois de ver muitos pares, ele passa a dar a resposta para imagens novas. Os rótulos são o gabarito, e é por isso que a qualidade deles importa tanto quanto o modelo: um rótulo errado ensina errado.
+
+### Classificação × detecção
+
+- **Classificação:** olha a imagem inteira e dá **uma** resposta ("tem caminhão: sim").
+- **Detecção de objetos:** encontra **onde** está cada objeto, com uma caixa em volta e uma classe ("caminhão, nesta caixa, com 93% de confiança").
+
+Detecção é mais rica (dá para recortar o caminhão e olhar só ele depois), mas exige rótulos mais caros (desenhar caixas). Por isso o plano usa um **detector pré-treinado**, que já sabe achar caminhões, e só rotula a imagem inteira.
+
+### Falso positivo, falso negativo, precisão e recall
+
+Pense na pergunta "tem caminhão?":
+
+| | O modelo diz **sim** | O modelo diz **não** |
+| --- | --- | --- |
+| **Tem** caminhão | Verdadeiro positivo (VP) | **Falso negativo (FN)**: carga perdida |
+| **Não tem** | **Falso positivo (FP)**: alarme falso | Verdadeiro negativo (VN) |
+
+- **Recall** = VP / (VP + FN): dos caminhões que passaram, quantos o modelo pegou.
+- **Precisão** = VP / (VP + FP): das vezes que o modelo disse "caminhão", quantas eram mesmo.
+
+Existe uma troca entre as duas: baixar o limiar de confiança pega mais caminhões (recall sobe), mas também mais alarmes falsos (precisão cai). Aqui escolhemos privilegiar o recall, porque perder uma carga custa dinheiro e um alarme falso custa segundos.
+
+### Por que a acurácia engana
+
+Se 90% das imagens não têm caminhão, um "modelo" que sempre responde "não" acerta 90% e não serve para nada. Por isso toda métrica é comparada com esse **baseline bobo**, e reportamos o recall por classe.
+
+### Vazamento de dados (*data leakage*)
+
+Se fotos do mesmo caminhão, tiradas no mesmo minuto, caem uma no treino e outra no teste, o modelo "reconhece" a foto quase igual que já viu. O número fica ótimo no teste e péssimo no mundo real. A solução é separar **por grupo** (por dia, por passagem), não foto a foto.
+
+### Mudança de domínio (*domain shift*)
+
+Um modelo aprende as características dos dados de treino, inclusive as que não deveria: o ângulo, a luz, a resolução, a compressão. Se ele treina com fotos de celular e é usado nas imagens da câmera de segurança, o desempenho cai. Por isso registramos a origem de cada imagem e, no fim, medimos o resultado **só nas imagens da câmera**.
+
+### Transfer learning (prévia do passo 5)
+
+Treinar uma rede do zero exige milhares ou milhões de imagens. Com cerca de 40 caminhões por mês, isso é impossível. A saída é pegar uma rede **já treinada** em milhões de imagens genéricas, que já sabe enxergar bordas, rodas e formas, e treinar só a parte final para as nossas 4 classes.
+
+### Decisões deste passo
+
+| Decisão | Alternativa descartada | Por quê |
+| --- | --- | --- |
+| Começar por imagens | Começar por vídeo | Ataca o problema central sem depender do gravador nem de rastreamento |
+| Tipos = os da tabela de preços | Marca e modelo do caminhão | É o tipo que define o preço; marca daria muitas classes e pouco valor |
+| Privilegiar recall | Privilegiar precisão | Carga perdida custa dinheiro; alarme falso custa segundos |
+| Separar treino e teste por data | Separação aleatória | Evita vazamento entre fotos quase iguais |
+| Comparar com baseline bobo | Reportar só a acurácia | Mostra se o modelo aprendeu algo de verdade |
+
+### Perguntas de checagem
+
+<details>
+<summary>1. Por que o projeto aceita mais alarmes falsos do que caminhões perdidos?</summary>
+
+Porque o custo dos erros é diferente. Um caminhão perdido é uma carga não cobrada, e evitar isso é o motivo do projeto existir. Um alarme falso só faz o dono olhar uma imagem a mais. Como a decisão final é humana (no Sistema da Draga, toda carga nasce pendente e é confirmada pelo dono), o sistema funciona como um filtro: é melhor errar para o lado de mostrar demais.
+</details>
+
+<details>
+<summary>2. Um colega diz: "meu modelo teve 95% de acurácia no teste". Que perguntas você faria antes de acreditar?</summary>
+
+- Qual a acurácia do baseline bobo (chutar a classe mais comum)? Se for 93%, o modelo quase não ajuda.
+- Qual o recall de cada classe? Pode estar errando justamente a classe rara.
+- Como o teste foi separado? Se foi foto a foto, pode haver vazamento.
+- Quantas imagens tem o teste? 95% de 20 é muito diferente de 95% de 2.000.
+- As imagens de teste vêm da mesma origem que o uso real?
+</details>
+
+<details>
+<summary>3. Por que não treinar uma rede neural do zero?</summary>
+
+Porque há poucos dados: cerca de 40 caminhões por mês. Uma rede do zero precisa de muito mais exemplos para aprender até o básico (bordas, formas). Com transfer learning, essa parte já vem pronta e só a decisão final é treinada com os nossos exemplos.
+</details>
+
+<details>
+<summary>4. Por que separar treino e teste por data, e não sortear as imagens?</summary>
+
+Imagens do mesmo caminhão na mesma passagem são quase idênticas. Se uma vai para o treino e outra para o teste, o modelo acerta por memória, e o número do teste fica otimista. Separando por data, o teste só tem caminhões e condições (luz, clima) que o modelo nunca viu, como vai acontecer de verdade.
+</details>
+
+<details>
+<summary>5. Por que a diferença entre os tipos estar nos eixos importa para o desenho da solução?</summary>
+
+Porque abre uma alternativa: em vez de deixar a rede descobrir sozinha o que distingue os tipos, dá para detectar as rodas e contar os eixos, aplicando uma regra simples e explicável. A comparação entre as duas abordagens é uma decisão a medir no passo de modelagem. Também mostra um risco: se a câmera vê o caminhão de frente, os eixos não aparecem, e as duas abordagens sofrem.
+</details>

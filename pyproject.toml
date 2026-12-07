@@ -1,0 +1,29 @@
+[project]
+name = "truckml"
+version = "0.1.0"
+description = "Visão computacional para reconhecer caminhões e classificar o tipo em imagens de câmera de segurança"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.12,<3.13"
+dependencies = []
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[dependency-groups]
+dev = [
+    "pytest",
+    "ruff",
+]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+# E/W: estilo (pycodestyle) · F: erros reais (pyflakes) · I: ordem dos imports
+# B: armadilhas comuns (bugbear) · UP: sintaxe moderna do Python
+select = ["E", "W", "F", "I", "B", "UP"]
+
+[tool.pytest.ini_options]
+testpaths = ["testes"]

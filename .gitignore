@@ -1,0 +1,42 @@
+# Dados e modelos (nunca no Git: imagens têm placas e pessoas)
+dados/
+modelos/
+*.jpg
+*.jpeg
+*.png
+*.mp4
+*.dav
+*.pt
+*.pth
+*.safetensors
+*.onnx
+
+# Resultados de execução
+resultados/
+runs/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.egg-info/
+build/
+dist/
+
+# Notebooks
+.ipynb_checkpoints/
+
+# Segredos
+.env
+.env.*
+
+# Sistema e editores
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+.claude/settings.local.json
