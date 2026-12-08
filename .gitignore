@@ -1,9 +1,11 @@
 # Dados e modelos (nunca no Git: imagens têm placas e pessoas)
 dados/
+data/
 modelos/
 *.jpg
 *.jpeg
 *.png
+*.bmp
 *.mp4
 *.dav
 *.pt
