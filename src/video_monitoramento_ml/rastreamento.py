@@ -9,6 +9,7 @@ import numpy as np
 from scipy.optimize import linear_sum_assignment
 
 Caixa = tuple[float, float, float, float]  # (x1, y1, x2, y2), em pixels
+ALFA = 0.5  # quanto a velocidade medida agora pesa na velocidade da trilha (filtro α-β)
 
 
 def area(c: Caixa) -> float:
@@ -44,8 +45,21 @@ class Trilha:
     quadros: list[str] = field(default_factory=list)  # nome da imagem em que apareceu
     caixas: list[Caixa] = field(default_factory=list)
     sem_ver: int = 0  # quadros seguidos sem achar par
+    velocidade: Caixa = (0.0, 0.0, 0.0, 0.0)  # pixels por quadro, para cada coordenada
+    filha: bool = False  # nasceu dentro de outra trilha: é rastreada, mas não conta
+
+    def prevista(self) -> Caixa:
+        """Onde a caixa deveria estar agora: última posição + velocidade × quadros passados."""
+        passos = self.sem_ver + 1
+        return tuple(c + v * passos for c, v in zip(self.caixas[-1], self.velocidade, strict=True))
 
     def adicionar(self, quadro: str, caixa: Caixa) -> None:
+        if self.caixas:  # já tinha posição: mede o quanto andou e atualiza a velocidade
+            passos = self.sem_ver + 1
+            medida = [(n - a) / passos for n, a in zip(caixa, self.caixas[-1], strict=True)]
+            self.velocidade = tuple(
+                ALFA * m + (1 - ALFA) * v for m, v in zip(medida, self.velocidade, strict=True)
+            )
         self.quadros.append(quadro)
         self.caixas.append(caixa)
         self.sem_ver = 0
@@ -58,11 +72,12 @@ class Trilha:
 
 def associar(trilhas: list[Trilha], caixas: list[Caixa], iou_minimo=0.1):
     """Problema de atribuição (algoritmo húngaro): liga cada trilha a no máximo uma caixa,
-    maximizando a soma dos IoU. Devolve (pares, trilhas sem par, caixas sem par)."""
+    maximizando a soma dos IoU entre a caixa PREVISTA da trilha e a caixa nova.
+    Devolve (pares, trilhas sem par, caixas sem par)."""
     if not trilhas or not caixas:
         return [], list(range(len(trilhas))), list(range(len(caixas)))
 
-    custo = np.array([[1 - iou(t.caixas[-1], c) for c in caixas] for t in trilhas])
+    custo = np.array([[1 - iou(t.prevista(), c) for c in caixas] for t in trilhas])
     linhas, colunas = linear_sum_assignment(custo)  # mínimo custo = máximo IoU
 
     pares = [(t, c) for t, c in zip(linhas, colunas, strict=True) if 1 - custo[t, c] >= iou_minimo]
@@ -73,11 +88,19 @@ def associar(trilhas: list[Trilha], caixas: list[Caixa], iou_minimo=0.1):
     return pares, sem_par_t, sem_par_c
 
 
+def dentro_de_outra(caixa: Caixa, trilhas: list[Trilha], limite: float) -> bool:
+    """A caixa tem pelo menos `limite` da sua área dentro da última caixa de alguma trilha?"""
+    if area(caixa) == 0:
+        return True
+    return any(intersecao(caixa, t.caixas[-1]) / area(caixa) >= limite for t in trilhas)
+
+
 def rastrear(
     quadros: list[tuple[str, list[tuple[Caixa, float]]]],
     iou_minimo=0.1,
     tolerancia=3,
     minimo_quadros=3,
+    dentro=0.5,
 ) -> list[Trilha]:
     """quadros: [(nome, [(caixa, confianca), ...]), ...] em ordem de tempo, INCLUSIVE os
     quadros sem nenhuma caixa (eles contam para a tolerância)."""
@@ -94,7 +117,9 @@ def rastrear(
         for t in sem_par_t:  # sumiu neste quadro: pode ser o detector piscando
             ativas[t].sem_ver += 1
         for c in sem_par_c:  # caixa nova: nasce uma trilha (caminhão entrando)
-            nova = Trilha(proximo_id)
+            # Regra 3: um caminhão não nasce dentro de outro. A caixa vira trilha "filha":
+            # seguimos ela (senão ela renasceria no quadro seguinte), mas ela nunca conta.
+            nova = Trilha(proximo_id, filha=dentro_de_outra(caixas[c], ativas, dentro))
             nova.adicionar(nome, caixas[c])
             ativas.append(nova)
             proximo_id += 1
@@ -103,5 +128,7 @@ def rastrear(
         ativas = [t for t in ativas if t.sem_ver <= tolerancia]
 
     todas = terminadas + ativas
-    confirmadas = [t for t in todas if len(t.quadros) >= minimo_quadros]  # fantasmas fora
+    confirmadas = [
+        t for t in todas if len(t.quadros) >= minimo_quadros and not t.filha
+    ]  # fantasmas e filhas fora
     return sorted(confirmadas, key=lambda t: t.id)

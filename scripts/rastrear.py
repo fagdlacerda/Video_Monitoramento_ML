@@ -1,6 +1,6 @@
 """Conta os caminhões de uma pasta de quadros: rastreia as caixas 'truck' do deteccoes.csv.
 
-Uso: uv run python scripts/rastrear.py data/quadros [limiar]
+Uso: uv run python scripts/rastrear.py data/quadros [limiar] [quadros_por_segundo]
 Imprime só o resumo: um bloco por trecho gravado, com uma linha por caminhão.
 """
 
@@ -16,6 +16,8 @@ from video_monitoramento_ml.rastreamento import rastrear
 # "cam3_2024-09-26_17-25-19_000.jpg" -> prefixo "cam3_", horário 2024-09-26 17:25:19.000
 NOME = re.compile(r"^(.*?)(\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2})_(\d{3})\.jpg$")
 PAUSA = 10  # segundos sem quadro = a câmera parou de gravar: começa outro trecho
+TOLERANCIA_S = 3  # segundos que uma trilha pode ficar sem caixa antes de morrer
+VIDA_MINIMA_S = 2  # segundos que uma trilha precisa durar para contar como caminhão
 
 
 def horario(nome: str) -> tuple[str, datetime]:
@@ -26,6 +28,9 @@ def horario(nome: str) -> tuple[str, datetime]:
 def main() -> None:
     pasta = Path(sys.argv[1])
     limiar = float(sys.argv[2]) if len(sys.argv) > 2 else 0.5
+    fps = float(sys.argv[3]) if len(sys.argv) > 3 else 1.0
+    tolerancia = round(TOLERANCIA_S * fps)  # segundos -> quadros
+    minimo_quadros = round(VIDA_MINIMA_S * fps)
 
     caixas = defaultdict(list)  # nome do quadro -> [(caixa, confianca)]
     with open(pasta / "deteccoes.csv", newline="") as f:
@@ -51,7 +56,8 @@ def main() -> None:
 
     total = 0
     for trecho in trechos:
-        trilhas = rastrear([(nome, caixas[nome]) for nome in trecho])
+        quadros = [(nome, caixas[nome]) for nome in trecho]
+        trilhas = rastrear(quadros, tolerancia=tolerancia, minimo_quadros=minimo_quadros)
         if not trilhas:
             continue
         total += len(trilhas)
@@ -63,7 +69,9 @@ def main() -> None:
                 f"   #{t.id}  {entra:%H:%M:%S} → {sai:%H:%M:%S}  melhor quadro: {t.melhor_quadro()}"
             )
 
-    print(f"\n{len(nomes)} quadros, {len(trechos)} trechos, {total} caminhões (truck >= {limiar})")
+    print(f"\n{len(nomes)} quadros, {len(trechos)} trechos, {total} caminhões")
+    print(f"(truck >= {limiar}, {fps:g} quadros/s, tolerância {tolerancia} quadros, ", end="")
+    print(f"vida mínima {minimo_quadros} quadros)")
 
 
 if __name__ == "__main__":

@@ -17,6 +17,7 @@ from pathlib import Path
 VIDEOS = Path("data/video")
 QUADROS = Path("data/quadros")
 SCRIPTS = Path(__file__).parent  # a pasta onde este arquivo está
+QUADROS_POR_SEGUNDO = 3  # mais quadros = caixas mais próximas entre um quadro e o seguinte
 
 
 def rodar(script: str, *argumentos: str) -> None:
@@ -27,9 +28,14 @@ def rodar(script: str, *argumentos: str) -> None:
 def main() -> None:
     etapas = [
         ("apagar quadros", lambda: shutil.rmtree(QUADROS, ignore_errors=True)),
-        ("extrair quadros", lambda: rodar("extrair_quadros.py", str(VIDEOS), str(QUADROS))),
+        (
+            "extrair quadros",
+            lambda: rodar(
+                "extrair_quadros.py", str(VIDEOS), str(QUADROS), str(1 / QUADROS_POR_SEGUNDO)
+            ),
+        ),
         ("detectar (GPU)", lambda: rodar("detectar.py", str(QUADROS), "cuda")),
-        ("rastrear", lambda: rodar("rastrear.py", str(QUADROS))),
+        ("rastrear", lambda: rodar("rastrear.py", str(QUADROS), "0.5", str(QUADROS_POR_SEGUNDO))),
     ]
 
     tempos = []

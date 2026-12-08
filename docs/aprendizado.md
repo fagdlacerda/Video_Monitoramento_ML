@@ -219,3 +219,86 @@ Porque os 5 erros vieram seguidos, durante a poeira, que dura vários segundos e
 
 Porque no uso real quem escolhe o quadro é o programa, e às vezes ele escolhe um quadro meio ruim. Se o modelo só viu fotos perfeitas, ele nunca aprendeu esses casos, e o teste promete um número que não se repete. Treino e uso precisam usar o mesmo critério de escolha.
 </details>
+
+## Passo 3 — Do vídeo à contagem: rastreamento
+
+### A ideia
+
+O detector olha um quadro por vez e não sabe que a caixa do quadro 10 e a do quadro 11 são o mesmo caminhão. O rastreamento liga as caixas de quadros seguidos em **trilhas**: uma trilha = um caminhão. Contar caminhões vira contar trilhas.
+
+### Como funciona (`rastreamento.py`)
+
+1. **NMS:** no mesmo quadro, uma caixa com 70% ou mais da área dentro de outra (a cabine dentro do caminhão inteiro) é descartada.
+2. **Associação (algoritmo húngaro):** é um emparelhamento num grafo bipartido. De um lado ficam as trilhas e do outro as caixas novas; o custo de cada par é `1 − IoU`. `scipy.optimize.linear_sum_assignment` acha o emparelhamento de custo mínimo. Pares com IoU abaixo de 0,1 não valem.
+3. **Nascer e morrer:** uma caixa sem par nasce como trilha nova. Uma trilha sem par fica até 3 s "sem ver", por causa do detector piscando, e depois morre.
+4. **Vida mínima:** uma trilha com menos de 2 s não conta. É fantasma.
+5. **Melhor quadro:** o quadro com a maior caixa, que é o caminhão mais perto.
+
+Isso é, na essência, o **SORT** (Simple Online and Realtime Tracking).
+
+### Regra 1: previsão de movimento (filtro α-β)
+
+Um caminhão rápido, ou que some 1 quadro, cai longe da última caixa vista, e o IoU dá 0. Por isso a trilha compara a caixa nova com a **posição prevista**: `última + velocidade × quadros passados`. A velocidade é uma média móvel exponencial:
+
+`v ← α · medida + (1 − α) · v`, com α = 0,5.
+
+É uma versão simplificada do filtro de Kalman, com um ganho fixo em vez de calculado. Lembra a atualização do Q-learning: `Q ← Q + α(alvo − Q)` é a mesma conta, escrita de outro jeito.
+
+### Regra 3: caminhão não nasce dentro de outro
+
+No vídeo das 17:06, o caminhão A, ao ser cortado pela borda da imagem, ganhou uma caixa nova com 58% da área dentro da caixa dele, e isso foi contado como um 3º caminhão.
+
+- **A 1ª tentativa foi "matar" a caixa.** Não funciona: ela aparece de novo no quadro seguinte e nasce quando fica menos de 50% dentro.
+- **A solução foi a trilha "filha".** A caixa que nasce com 50% ou mais dentro de uma trilha viva vira uma trilha **filha**. Ela é rastreada (as caixas seguintes se ligam a ela) mas nunca conta.
+- **O risco:** um caminhão que aparece pela 1ª vez escondido atrás de outro também vira filha e não é contado, mesmo que depois apareça sozinho.
+
+### O que foi tentado e descartado
+
+**A Regra 2** dizia: "juntar trilhas coladas que andam no mesmo sentido". Os números mostraram que, no 17:06, as duas trilhas não estavam coladas (vão de 137 px) e só uma andava (−238 px contra +3 px). A hipótese estava errada, então a regra saiu do código.
+
+**Lição:** medir antes de acreditar no diagnóstico.
+
+### Resultados medidos
+
+Comando: `uv run python scripts/pipeline.py`, na GPU, a 3 quadros/s, limiar 0,5.
+
+| Vídeo | Caminhões de verdade | Antes das regras | Com as Regras 1 e 3 |
+| --- | --- | --- | --- |
+| 17:06 | 2 | 3 | 2 |
+| 17:25 | 2 | 1 | 2 |
+
+O tempo total foi de 67,6 s: extrair 18,6 s, detectar 48,3 s e rastrear 0,6 s.
+
+**Atenção:** os parâmetros (50% e 2 s) foram ajustados olhando esses 2 vídeos. O "2 e 2" não prova que funciona. A prova são vídeos novos, que ninguém usou para ajustar nada.
+
+### Perguntas de checagem
+
+<details>
+<summary>1. Por que usar o algoritmo húngaro e não ligar cada trilha à caixa de maior IoU?</summary>
+
+O guloso pode dar a mesma caixa a duas trilhas, ou fazer uma escolha boa agora que estraga o par de outra. O húngaro resolve o emparelhamento inteiro de uma vez, com a menor soma de custos, e cada caixa vai para no máximo uma trilha.
+</details>
+
+<details>
+<summary>2. Para que serve a posição prevista?</summary>
+
+Para quando o caminhão anda muito entre dois quadros, ou some por um quadro. A caixa nova não encosta na última caixa vista, mas encosta onde ele deveria estar. Sem a previsão, a trilha quebra em duas e conta um caminhão a mais.
+</details>
+
+<details>
+<summary>3. O que o α controla no filtro α-β?</summary>
+
+O quanto a velocidade confia na medida nova. Com α perto de 1, ela reage rápido mas treme junto com o ruído do detector. Com α perto de 0, ela fica estável mas demora a perceber uma mudança. Com α = 0, a velocidade fica em 0 e não existe previsão, e o teste do caminhão rápido falha.
+</details>
+
+<details>
+<summary>4. Por que só ignorar a caixa que nasce dentro de outra não funcionou?</summary>
+
+Porque o detector dá essa caixa de novo em todo quadro. Ignorada num quadro, ela nasce no seguinte, assim que fica menos de 50% dentro. A trilha filha guarda a memória: as caixas seguintes se ligam a ela, e ela nunca conta.
+</details>
+
+<details>
+<summary>5. Qual caso a Regra 3 erra?</summary>
+
+Um caminhão que aparece pela primeira vez escondido atrás de outro, com mais de 50% da caixa dentro da caixa do da frente. Ele vira filha e não é contado, mesmo que depois apareça sozinho. Isso diminui o recall.
+</details>

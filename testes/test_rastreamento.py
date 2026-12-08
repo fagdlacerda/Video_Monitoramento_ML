@@ -90,3 +90,38 @@ def test_melhor_quadro_e_o_da_maior_caixa():
     seq = [[caixa_em(400, largura=w)] for w in (200, 300, 500, 350)]
     trilhas = rastrear(quadros(*seq))
     assert trilhas[0].melhor_quadro() == "q02"
+
+
+# --- Regra 1: previsão de movimento ------------------------------------------
+
+
+def test_caminhao_rapido_que_some_um_quadro_continua_pela_previsao():
+    # anda 250 px por quadro e some no quadro 4. Na volta (x=1250), a última caixa vista
+    # (x=750) nem encosta nela: só a posição PREVISTA (última + velocidade × 2) acha o par.
+    trilhas = rastrear(
+        quadros(
+            [caixa_em(0)], [caixa_em(250)], [caixa_em(500)], [caixa_em(750)], [], [caixa_em(1250)]
+        )
+    )
+    assert len(trilhas) == 1
+    assert len(trilhas[0].quadros) == 5
+
+
+# --- Regra 3: caminhão não nasce dentro de outro -----------------------------
+
+GRANDE = (0, 100, 800, 400)
+
+
+def test_caixa_que_nasce_dentro_de_outra_e_filha_e_nao_conta():
+    dentro = (560, 100, 960, 400)  # 60% da área dentro da GRANDE (o NMS só tira de 70%)
+    fora = (900, 100, 1300, 400)  # depois ela se afasta, mas continua sendo a filha
+    trilhas = rastrear(
+        quadros([GRANDE], [GRANDE, dentro], [GRANDE, dentro], [GRANDE, fora], [GRANDE, fora])
+    )
+    assert [len(t.quadros) for t in trilhas] == [5]
+
+
+def test_caixa_que_nasce_pouco_dentro_de_outra_conta():
+    vizinha = (650, 100, 1050, 400)  # só 37% dentro: é outro caminhão encostado
+    trilhas = rastrear(quadros(*[[GRANDE, vizinha]] * 4))
+    assert len(trilhas) == 2
