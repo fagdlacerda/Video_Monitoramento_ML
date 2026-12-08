@@ -231,7 +231,7 @@ O detector olha um quadro por vez e não sabe que a caixa do quadro 10 e a do qu
 1. **NMS:** no mesmo quadro, uma caixa com 70% ou mais da área dentro de outra (a cabine dentro do caminhão inteiro) é descartada.
 2. **Associação (algoritmo húngaro):** é um emparelhamento num grafo bipartido. De um lado ficam as trilhas e do outro as caixas novas; o custo de cada par é `1 − IoU`. `scipy.optimize.linear_sum_assignment` acha o emparelhamento de custo mínimo. Pares com IoU abaixo de 0,1 não valem.
 3. **Nascer e morrer:** uma caixa sem par nasce como trilha nova. Uma trilha sem par fica até 3 s "sem ver", por causa do detector piscando, e depois morre.
-4. **Vida mínima:** uma trilha com menos de 2 s não conta. É fantasma.
+4. **Vida mínima:** uma trilha com menos de 1 s não conta. É fantasma. (Começou em 3 s, passou para 2 s e depois para 1 s: veja a validação abaixo.)
 5. **Melhor quadro:** o quadro com a maior caixa, que é o caminhão mais perto.
 
 Isso é, na essência, o **SORT** (Simple Online and Realtime Tracking).
@@ -271,6 +271,38 @@ O tempo total foi de 67,6 s: extrair 18,6 s, detectar 48,3 s e rastrear 0,6 s.
 
 **Atenção:** os parâmetros (50% e 2 s) foram ajustados olhando esses 2 vídeos. O "2 e 2" não prova que funciona. A prova são vídeos novos, que ninguém usou para ajustar nada.
 
+### Validação em 60 vídeos novos
+
+Foram 60 vídeos `.dav` de 12 dias (set/2024 a jan/2025), das câmeras 1, 3 e 4. O gabarito foi feito pelo usuário, olhando cada vídeo. O comando foi `uv run python scripts/pipeline.py <pasta do dia>`, na GPU.
+
+**Dois caminhões rápidos perdidos.** No 20/09, dois caminhões que passaram rápido foram perdidos. O detector só os viu por 3 ou 4 quadros (~1,2 s), menos que a vida mínima de 2 s.
+- **Subir os quadros por segundo não resolveu.** A vida mínima é medida em segundos, então ela sobe junto com os quadros.
+- **A solução** foi a vida mínima de **1 s**, com **4 quadros/s**. Esses 2 vídeos foram usados para ajustar, então não servem de prova.
+
+**Resultado com 4 quadros/s, vida mínima de 1 s e tolerância de 3 s:**
+
+| | |
+| --- | --- |
+| Vídeos com a contagem certa | 52 de 60 (87%) |
+| Caminhões contados / reais | 67 / 59 |
+| Caminhões perdidos | **0** |
+| Caminhões a mais | 8 |
+
+**O gabarito é por câmera:** o mesmo caminhão visto pela CAM 1 e pela CAM 4 conta 1 em cada.
+
+Os 8 erros têm só 2 causas:
+- **6 casos, todos na CAM 4: o detector perde o caminhão por alguns segundos.** No lugar dele, vê bird, bench e boat. Quando o caminhão volta a ser detectado, a trilha já morreu, e ele "renasce" como outro. Um dos casos é de noite, com o ruído da câmera noturna.
+- **2 casos: a porteira.** O motorista para, desce, abre a porteira e volta. O DVR grava 2 vídeos da mesma passagem.
+
+**Errar contando a mais é o lado bom de errar.** Um humano aprova cada caminhão: ele recusa uma duplicata, mas não tem como aprovar um caminhão que o programa nem viu.
+
+**Decisão:** **não** aceitar train, boat e bus como caminhão, mesmo o detector às vezes chamando o caminhão assim. A região é rural (soja, milho, sorgo), e máquinas agrícolas poderiam virar "caminhão".
+
+**Fica para depois:**
+- o fine-tuning do detector, com os quadros da CAM 4;
+- o mesmo caminhão em 2 câmeras;
+- a câmera virada para o sol.
+
 ### Perguntas de checagem
 
 <details>
@@ -301,4 +333,10 @@ Porque o detector dá essa caixa de novo em todo quadro. Ignorada num quadro, el
 <summary>5. Qual caso a Regra 3 erra?</summary>
 
 Um caminhão que aparece pela primeira vez escondido atrás de outro, com mais de 50% da caixa dentro da caixa do da frente. Ele vira filha e não é contado, mesmo que depois apareça sozinho. Isso diminui o recall.
+</details>
+
+<details>
+<summary>6. Por que subir de 3 para 5 quadros/s não salvou o caminhão rápido?</summary>
+
+Porque a vida mínima é medida em segundos. Com mais quadros por segundo, a trilha ganha mais quadros, mas a exigência em quadros sobe na mesma proporção. O caminhão continuava sendo reconhecido só por ~1,2 s, e o que resolveu foi baixar a vida mínima.
 </details>

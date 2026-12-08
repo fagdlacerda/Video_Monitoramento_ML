@@ -17,7 +17,7 @@ from video_monitoramento_ml.rastreamento import rastrear
 NOME = re.compile(r"^(.*?)(\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2})_(\d{3})\.jpg$")
 PAUSA = 10  # segundos sem quadro = a câmera parou de gravar: começa outro trecho
 TOLERANCIA_S = 3  # segundos que uma trilha pode ficar sem caixa antes de morrer
-VIDA_MINIMA_S = 2  # segundos que uma trilha precisa durar para contar como caminhão
+VIDA_MINIMA_S = 1  # segundos que uma trilha precisa durar para contar como caminhão
 
 
 def horario(nome: str) -> tuple[str, datetime]:

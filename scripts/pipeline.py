@@ -1,11 +1,11 @@
 """O 'main' do projeto: roda tudo do zero e mostra quanto tempo cada etapa levou.
 
 1. apaga os quadros gerados antes
-2. extrai os quadros de todos os vídeos de data/video
+2. extrai os quadros de todos os vídeos da pasta (padrão: data/video)
 3. roda o detector (GPU) nos quadros
 4. rastreia e mostra quantos caminhões passaram
 
-Uso: uv run python scripts/pipeline.py
+Uso: uv run python scripts/pipeline.py [pasta_dos_videos]
 """
 
 import shutil
@@ -14,10 +14,9 @@ import sys
 import time
 from pathlib import Path
 
-VIDEOS = Path("data/video")
 QUADROS = Path("data/quadros")
 SCRIPTS = Path(__file__).parent  # a pasta onde este arquivo está
-QUADROS_POR_SEGUNDO = 3  # mais quadros = caixas mais próximas entre um quadro e o seguinte
+QUADROS_POR_SEGUNDO = 4  # mais quadros = caixas mais próximas entre um quadro e o seguinte
 
 
 def rodar(script: str, *argumentos: str) -> None:
@@ -26,12 +25,13 @@ def rodar(script: str, *argumentos: str) -> None:
 
 
 def main() -> None:
+    videos = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("data/video")
     etapas = [
         ("apagar quadros", lambda: shutil.rmtree(QUADROS, ignore_errors=True)),
         (
             "extrair quadros",
             lambda: rodar(
-                "extrair_quadros.py", str(VIDEOS), str(QUADROS), str(1 / QUADROS_POR_SEGUNDO)
+                "extrair_quadros.py", str(videos), str(QUADROS), str(1 / QUADROS_POR_SEGUNDO)
             ),
         ),
         ("detectar (GPU)", lambda: rodar("detectar.py", str(QUADROS), "cuda")),
