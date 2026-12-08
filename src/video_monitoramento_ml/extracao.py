@@ -1,6 +1,7 @@
 """Extrai quadros de um vídeo do gravador (.dav) como JPEG, com o horário real no nome."""
 
 from datetime import UTC, datetime
+from fractions import Fraction
 from pathlib import Path
 
 import av
@@ -22,6 +23,7 @@ def extrair_quadros(
     """Salva 1 quadro a cada `a_cada` segundos e devolve [(caminho, horario), ...]."""
     pasta_saida.mkdir(parents=True, exist_ok=True)
     salvos = []
+    passo = Fraction(str(a_cada))  # "0.2" -> exatamente 1/5 (o float 0.2 não é exato)
     proximo = None  # horário (em segundos) a partir do qual salvamos o próximo quadro
 
     with av.open(str(video)) as conteiner:
@@ -29,7 +31,7 @@ def extrair_quadros(
         for quadro in conteiner.decode(stream):  # decodifica TODOS (os quadros são diferenças)
             if quadro.pts is None:
                 continue
-            t = float(quadro.pts * stream.time_base)
+            t = quadro.pts * stream.time_base  # Fraction exata: sem erro de arredondamento
             if proximo is not None and t < proximo:
                 continue  # ainda não passou o intervalo: pula este quadro
 
@@ -40,6 +42,6 @@ def extrair_quadros(
             quadro.to_image().save(caminho, quality=90)  # quadro -> imagem Pillow -> JPEG
 
             salvos.append((caminho, horario))
-            proximo = t + a_cada
+            proximo = t + passo
 
     return salvos
