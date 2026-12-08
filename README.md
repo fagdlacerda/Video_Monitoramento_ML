@@ -28,19 +28,24 @@ Os detalhes estão na [definição do problema](docs/01-definicao-do-problema.md
 
 ## Roadmap
 
-- [x] **Passo 1:** definição do problema, métricas e regras de dados
-- [ ] **Passo 2:** formato dos rótulos e validador do `rotulos.csv`, com testes
-- [ ] **Passo 3:** baseline sem treino, com um detector pré-treinado que acha o caminhão
-- [ ] **Passo 4:** separação de treino, validação e teste por data
-- [ ] **Passo 5:** transfer learning para o tipo, comparado com a contagem de eixos
-- [ ] **Passo 6:** avaliação: matriz de confusão, precisão e recall por tipo
-- [ ] **Passo 7:** do vídeo às imagens: extrair quadros das gravações automaticamente
+- [x] Definição do problema, métricas e regras de dados
+- [ ] **Passo 0:** ADR do ciclo de aprendizado com aprovação humana
+- [ ] **Passo 1:** extrair quadros dos vídeos do gravador (`.dav`), com testes e CI
+- [ ] **Passo 2:** achar veículos com um detector pré-treinado, sem treino
+- [ ] **Passo 3:** agrupar os quadros em passagens
+- [ ] **Passo 4:** rotular pelo teclado e validar o `rotulos.csv`
+- [ ] **Passo 5:** separar treino, validação e teste por data, e medir o vazamento
+- [ ] **Passo 6:** baseline e transfer learning para o tipo, comparado com a contagem de eixos
+- [ ] **Passo 7:** avaliação final: matriz de confusão, precisão e recall por tipo
+
+Os prompts de cada passo estão no [roteiro](docs/roteiro.md).
 
 ## Documentação
 
 | Documento | Conteúdo |
 | --- | --- |
 | [Definição do problema](docs/01-definicao-do-problema.md) | Perguntas, métricas, custo de cada erro, formato e regras dos dados |
+| [Roteiro](docs/roteiro.md) | Os passos de código, cada um com o prompt usado |
 | [Caderno de aprendizado](docs/aprendizado.md) | Os conceitos de cada passo e as decisões tomadas, em linguagem simples |
 | [Decisões (ADRs)](docs/adr/) | Por que cada decisão importante foi tomada, e as alternativas |
 
