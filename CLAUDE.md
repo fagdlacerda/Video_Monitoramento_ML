@@ -13,12 +13,15 @@ O roteiro de código, passo a passo, está em `docs/roteiro.md`. Siga a ordem de
 O que já foi verificado (08/12/2026), para não precisar descobrir de novo:
 
 - **Gravador:** DVR Intelbras MHDX 1104, 4 câmeras, gravando desde pelo menos 01/01/2025. Acesso pela nuvem da Intelbras (P2P) no programa **Intelbras SIM Next**, no Windows. Não há acesso por IP ou RTSP daqui, só exportando pelo SIM Next.
-- **Melhor câmera: a CAM 4.** Ela é a única por onde **todos** os caminhões passam. Fica alta e vê a estrada de frente, e o veículo aparece meio de lado quando faz a curva perto dela. A CAM 1 não pega todos.
-- **A CAM 4 só grava quando há movimento.** A maior parte dos disparos é alarme falso: pássaros, bichos, pessoas, carros e picapes.
-- **Exportação:** no SIM Next, Reprodução → selecionar o quadro da CAM 4 → "Fazer backup de mídia" → horário → Baixar. Os arquivos caem em `C:\ProgramData\Intelbras\SIMNext\Recording\AAAA\MM\DD\` com nomes como `Draga-Ch.3-CAM 4-2025-01-01-06-41-12.dav`. No WSL: `/mnt/c/ProgramData/Intelbras/SIMNext/Recording/`.
+- **Câmeras:** por enquanto, as imagens são **as que o usuário mandar, de qualquer câmera**. Não presuma uma câmera "certa" nem filtre pelo número do canal (os canais já mudaram de posição no DVR). Quando houver mais de uma câmera, lembre que o mesmo caminhão pode aparecer em duas.
+- **As câmeras só gravam quando há movimento.** A maior parte dos disparos é alarme falso: pássaros, bichos, pessoas, carros e picapes.
+- **Exportação:** no SIM Next, Reprodução → selecionar o quadro da câmera → "Fazer backup de mídia" → horário → Baixar. Os arquivos caem em `C:\ProgramData\Intelbras\SIMNext\Recording\AAAA\MM\DD\` com nomes como `Draga-Ch.3-CAM 4-2025-01-01-06-41-12.dav`. No WSL: `/mnt/c/ProgramData/Intelbras/SIMNext/Recording/`.
 - **Formato:** `.dav` (contêiner `dhav`), vídeo H.265 (HEVC), 1280x720, 30 quadros por segundo. O **PyAV** (`av` no PyPI, já traz o FFmpeg dentro) abre o arquivo sem instalar nada no sistema. O `pts` de cada quadro × `time_base` dá o **horário real da gravação** em segundos desde 1970. Use isso para a data e a hora, e não o nome do arquivo.
 - **Tamanho:** um trecho de 33 min tinha 34 MB, mas só uns 4,5 min eram vídeo de verdade. O disco C: tem pouco espaço livre (~19 GB), então o processamento é **um dia por vez**: exportar, extrair os quadros, apagar o vídeo.
 - **Ainda não temos** um trecho exportado com caminhão. Os primeiros testes podem usar o arquivo de 01/01/2025, que tem só uma picape, uma pessoa e animais (bom como exemplo negativo).
+
+- **Fotos de teste:** 122 fotos exportadas do DVR (26/09 a 04/10/2024) estão em `data/jpg/` como `img001.jpg`...; a data e a hora de cada uma ficam em `data/jpg/indice.csv`, o gabarito em `data/jpg/rotulos.csv` e as detecções em `data/jpg/deteccoes.csv`. Tudo ignorado pelo Git.
+- **GPU:** RTX 3060 Ti (8 GB), funcionando no WSL com o PyTorch CUDA (`cu132`). A GPU foi 43 vezes mais rápida que a CPU no detector: **não rode na CPU**.
 
 ## Como trabalhar comigo
 

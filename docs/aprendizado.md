@@ -92,3 +92,130 @@ Imagens do mesmo caminhão na mesma passagem são quase idênticas. Se uma vai p
 
 Porque abre uma alternativa: em vez de deixar a rede descobrir sozinha o que distingue os tipos, dá para detectar as rodas e contar os eixos, aplicando uma regra simples e explicável. A comparação entre as duas abordagens é uma decisão a medir no passo de modelagem. Também mostra um risco: se a câmera vê o caminhão de frente, os eixos não aparecem, e as duas abordagens sofrem.
 </details>
+
+---
+
+## Passo 2 — Detector pré-treinado nas fotos da câmera (08/12/2026)
+
+### O que é um detector de objetos
+
+Uma função `detectar(imagem) -> lista de (caixa, classe, confiança)`. Por dentro, é uma rede neural com milhões de pesos, ajustados por backprop (o mesmo mecanismo do autograd do Mini-IA) por quem treinou o modelo. Nós só fazemos o **forward**, a **inferência**: nenhum treino aqui. Usamos o **Faster R-CNN** do torchvision (licença BSD), treinado no **COCO**, um conjunto público com cerca de 118 mil fotos e 80 classes (`car`, `truck`, `bus`, `person`, `bird`...).
+
+O COCO tem só uma classe `truck`. Ele não sabe o que é toco, truck, bitruck ou carreta. Essa parte vai ser um modelo nosso (transfer learning).
+
+### Arquitetura × pesos
+
+- **Arquitetura:** o formato da rede, ou seja, quantas camadas e como se ligam. Sem pesos, é só um molde vazio.
+- **Pesos:** os números aprendidos no treino. Arquitetura + pesos = um modelo que já sabe ver.
+
+### Tensor, GPU e `no_grad`
+
+- Uma imagem 1280x720 vira um **tensor** `[3, 720, 1280]`: 3 canais de cor, valores de 0 a 1.
+- A conta da rede é multiplicação de matrizes gigante, e a **GPU** faz milhares dessas contas em paralelo. Os dados e os pesos precisam estar na memória da GPU (`.to("cuda")`).
+- `@torch.no_grad()`: não guarda o grafo de operações para o backprop, porque só fazemos forward. Economiza memória.
+
+### Limiar de confiança
+
+O modelo devolve muitas caixas, inclusive palpites de 5%. O **limiar** decide o corte. Limiar baixo: acha mais caminhões e deixa passar mais lixo. Limiar alto: o contrário. Não existe limiar "certo" em geral; ele depende de qual erro dói mais.
+
+### Matriz de confusão
+
+Cruza "é caminhão?" (gabarito) com "o detector disse caminhão?":
+
+| | Disse "caminhão" | Disse "não" |
+| --- | --- | --- |
+| **É caminhão** | achou (VP) | **perdeu (FN)**, o pior erro |
+| **Não é** | alarme falso (FP) | descartou (VN) |
+
+### Gabarito antes do modelo
+
+Os rótulos foram feitos **antes** de ver o palpite do detector, por dois motivos:
+1. Se o humano só julga o que o modelo mostrou, os caminhões que o modelo **não viu** nunca aparecem. Dá para medir a precisão, mas não o recall.
+2. Com a caixa desenhada na tela, a tendência é concordar (**viés de ancoragem**).
+
+### Viés de seleção
+
+As 122 fotos foram escolhidas à mão, e 78% têm caminhão. Na gravação real é o contrário: a maior parte dos disparos é alarme falso. Os números daqui servem de primeiro teste, não valem para o dia a dia.
+
+### Resultados medidos
+
+122 fotos da câmera da estrada, de 26/09 a 04/10/2024, rotuladas à mão (95 com caminhão, 27 sem: 8 picapes, 8 carros, 7 motos, 3 pessoas/bichos, 1 vazia).
+
+Comando: `uv run python scripts/detectar.py data/jpg cuda` e depois `uv run python scripts/avaliar.py data/jpg`.
+
+| Regra (por imagem) | Caminhões achados | Não-caminhões descartados |
+| --- | --- | --- |
+| baseline: sempre "caminhão" | 95/95 (100%) | 0/27 (0%) |
+| `truck` com confiança ≥ 0,3 | 85/95 (89%) | 24/27 (89%) |
+| `truck` com confiança ≥ 0,5 | 81/95 (85%) | 26/27 (96%) |
+| `truck` com confiança ≥ 0,7 | 70/95 (74%) | 27/27 (100%) |
+| `truck` com confiança ≥ 0,9 | 59/95 (62%) | 27/27 (100%) |
+
+- Os 3 alarmes falsos com limiar 0,3 são todos **picapes**.
+- Dos 10 caminhões perdidos, 5 viraram `airplane`/`car` com caixas enormes: o caminhão estava perto e havia **muita poeira** na imagem. Nos outros 5 o detector não viu nada. Algumas dessas fotos foram escolhidas ruins de propósito, para testar.
+- **Velocidade** (as mesmas 122 imagens): GPU RTX 3060 Ti em 16,8 s (0,138 s por imagem), CPU Ryzen 5 2600X em 728,4 s (5,971 s por imagem), ou seja, a GPU foi **43 vezes** mais rápida. As detecções foram idênticas.
+
+### Mudança de domínio, na prática
+
+O COCO tem fotos da internet, em ângulos comuns. A câmera é alta, pega o caminhão de perto, às vezes cortado e no meio da poeira. O modelo é bom no mundo em que treinou e piora num mundo diferente. Os "aviões" são exatamente isso.
+
+### Agregar por passagem
+
+Juntando as fotos separadas por menos de 20 s numa **passagem**, com a regra "a passagem tem caminhão se **pelo menos um** quadro tiver `truck` ≥ 0,3":
+
+| | Por imagem | Por passagem |
+| --- | --- | --- |
+| Caminhões achados | 85/95 (89%) | **29/30 (97%)** |
+| Não-caminhões descartados | 24/27 (89%) | 24/27 (89%) |
+
+(Análise feita à mão nesta conversa; ainda não é um arquivo do projeto.)
+
+- **Por que funciona:** se cada quadro fosse um sorteio independente com 11% de erro, perder 10 quadros seguidos teria chance 0,11¹⁰, quase zero.
+- **Por que não é tão bom quanto a conta:** os quadros **não são independentes**. A poeira dura vários segundos e engana os quadros vizinhos juntos (na passagem das 09:58, 5 erros seguidos).
+- **O custo:** "pelo menos um" também aumenta os alarmes falsos. Uma picape em 20 quadros tem 20 chances de ser chamada de `truck`. No vídeo, a regra pode precisar virar "pelo menos 2 quadros".
+
+### Treinar igual ao uso
+
+O modelo precisa ser treinado com o mesmo tipo de imagem que vai ver rodando. Se o treino usa só fotos perfeitas escolhidas a olho, e no uso o programa escolhe um quadro qualquer, o modelo enfrenta algo que nunca viu. A regra: **o programa escolhe o melhor quadro**, com o mesmo critério no treino e no uso. As fotos ruins não vão para o treino, mas ficam na **avaliação**, como casos de teste difíceis.
+
+### Decisões deste passo
+
+| Decisão | Alternativa descartada | Por quê |
+| --- | --- | --- |
+| Faster R-CNN do torchvision | YOLO da Ultralytics | Licença BSD; a AGPL obrigaria a abrir o Sistema da Draga |
+| PyTorch com CUDA (GPU) | Só CPU | 43 vezes mais rápido, medido; e o treino do tipo vai precisar |
+| Não treinar o detector agora | Fine-tuning com caixas desenhadas à mão | Por passagem ele já acha 97%; o classificador do tipo decide o resto |
+| Limiar baixo (0,3) | Limiar alto | Perder caminhão dói mais que um alarme falso |
+| Rotular antes de ver o modelo | Julgar o que o modelo mostrou | Só assim dá para medir os caminhões perdidos |
+
+### Perguntas de checagem
+
+<details>
+<summary>1. Por que "sempre responder caminhão" tem recall de 100% e mesmo assim é inútil?</summary>
+
+Porque nunca perde um caminhão, mas também nunca descarta nada: 0 de 27 não-caminhões descartados. Não filtra coisa nenhuma. Por isso o recall precisa vir junto de uma medida do que é descartado (ou da precisão), sempre comparado com esse baseline.
+</details>
+
+<details>
+<summary>2. Se o limiar sobe de 0,3 para 0,7, o que acontece com os caminhões achados e com as picapes descartadas? Por quê?</summary>
+
+Os caminhões achados caem de 85 para 70, e os não-caminhões descartados sobem de 24 para 27 (todas as picapes passam a ser descartadas). Com o limiar alto, o detector só aceita palpites muito confiantes: corta os palpites fracos de picape, mas também os caminhões difíceis (poeira, de perto), que tinham confiança baixa.
+</details>
+
+<details>
+<summary>3. Por que o detector chamou alguns caminhões de "avião"?</summary>
+
+Mudança de domínio. Ele foi treinado com fotos da internet, em ângulos comuns. Um caminhão enorme, cortado e no meio da poeira, visto de uma câmera alta, quase não aparece no COCO. O modelo achou "algo grande" e escolheu a classe mais parecida que conhecia.
+</details>
+
+<details>
+<summary>4. Por que a passagem das 09:58 mostra que os quadros de um vídeo não são sorteios independentes, e por que isso importa?</summary>
+
+Porque os 5 erros vieram seguidos, durante a poeira, que dura vários segundos e engana os quadros vizinhos juntos. A conta 0,11¹⁰ supõe independência e promete um erro quase zero; na prática, a chance de perder a passagem inteira é bem maior. A agregação ajuda, mas menos do que a conta promete.
+</details>
+
+<details>
+<summary>5. Por que não treinar o classificador só com as fotos perfeitas escolhidas a olho?</summary>
+
+Porque no uso real quem escolhe o quadro é o programa, e às vezes ele escolhe um quadro meio ruim. Se o modelo só viu fotos perfeitas, ele nunca aprendeu esses casos, e o teste promete um número que não se repete. Treino e uso precisam usar o mesmo critério de escolha.
+</details>
