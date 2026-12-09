@@ -16,7 +16,7 @@ from video_monitoramento_ml.rastreamento import rastrear
 # "cam3_2024-09-26_17-25-19_000.jpg" -> prefixo "cam3_", horário 2024-09-26 17:25:19.000
 NOME = re.compile(r"^(.*?)(\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2})_(\d{3})\.jpg$")
 PAUSA = 10  # segundos sem quadro = a câmera parou de gravar: começa outro trecho
-TOLERANCIA_S = 3  # segundos que uma trilha pode ficar sem caixa antes de morrer
+TOLERANCIA_S = 8  # segundos que uma trilha pode ficar sem caixa antes de morrer
 VIDA_MINIMA_S = 1  # segundos que uma trilha precisa durar para contar como caminhão
 
 

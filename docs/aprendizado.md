@@ -294,6 +294,21 @@ Os 8 erros têm só 2 causas:
 - **6 casos, todos na CAM 4: o detector perde o caminhão por alguns segundos.** No lugar dele, vê bird, bench e boat. Quando o caminhão volta a ser detectado, a trilha já morreu, e ele "renasce" como outro. Um dos casos é de noite, com o ruído da câmera noturna.
 - **2 casos: a porteira.** O motorista para, desce, abre a porteira e volta. O DVR grava 2 vídeos da mesma passagem.
 
+**Tolerância de 3 s → 8 s.** Rodei de novo os 62 vídeos: os 60 novos e os 2 de referência. Comando: `pipeline.py` com todos os vídeos numa pasta, na GPU, em 1131,9 s.
+
+| | Tolerância 3 s | Tolerância 8 s |
+| --- | --- | --- |
+| Vídeos certos | 52 de 60 (+2 de 2 referência) | **57 de 62** |
+| Caminhões a mais | 8 | **5** |
+| Caminhões perdidos | 0 | **0** |
+
+**O que melhorou:** os 2 caminhões juntos de 16/01 às 12:05 continuaram dando 2. Três "renascimentos" sumiram: 09/11, 04/12 e o da noite, 27/01 às 19:54.
+
+**O que continua errado (5):**
+- **Duas pausas de ~14 s no detector:** 02/01 às 11:28 e 03/01 às 12:58.
+- **Uma trilha que quebra sem pausa:** 27/01 às 17:45. Tolerância nenhuma resolve esse caso.
+- **Os 2 casos da porteira.**
+
 **Errar contando a mais é o lado bom de errar.** Um humano aprova cada caminhão: ele recusa uma duplicata, mas não tem como aprovar um caminhão que o programa nem viu.
 
 **Decisão:** **não** aceitar train, boat e bus como caminhão, mesmo o detector às vezes chamando o caminhão assim. A região é rural (soja, milho, sorgo), e máquinas agrícolas poderiam virar "caminhão".
