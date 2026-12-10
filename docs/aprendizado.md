@@ -355,3 +355,68 @@ Um caminhão que aparece pela primeira vez escondido atrás de outro, com mais d
 
 Porque a vida mínima é medida em segundos. Com mais quadros por segundo, a trilha ganha mais quadros, mas a exigência em quadros sobe na mesma proporção. O caminhão continuava sendo reconhecido só por ~1,2 s, e o que resolveu foi baixar a vida mínima.
 </details>
+
+## Passo 4 — Aprender com a aprovação humana (ADR 0002)
+
+### A ideia: *human-in-the-loop*
+
+O modelo **sugere** e o humano **decide**. Cada decisão vira um rótulo novo. É parecido com o Q-learning: o agente age, recebe a recompensa e se ajusta. As diferenças:
+- quem dá a recompensa é uma pessoa;
+- o ajuste é feito em lote, uma vez por semana, e não a cada jogada.
+
+### O dado mais valioso é o erro
+
+Quando o humano diz "as trilhas #1 e #2 são o mesmo caminhão", fica provado que, nos quadros **entre** as duas trilhas, o caminhão estava lá e o detector não viu. Esses quadros são exatamente o que falta no treino. Uma foto de caminhão que o modelo já acerta ensina pouco.
+
+### Caixa interpolada
+
+Para não desenhar a caixa do zero em cada quadro do buraco, a caixa provisória é uma **interpolação linear** entre a última caixa da #1 (no tempo t₀) e a primeira da #2 (no tempo t₁). Para cada coordenada:
+
+`x(t) = x₀ + (x₁ − x₀) · (t − t₀) / (t₁ − t₀)`
+
+São os pontos de uma reta entre dois pontos. Ela é só um rascunho: a pessoa ajusta numa ferramenta de anotação, e corrigir é bem mais rápido que desenhar.
+
+### Retreino semanal e champion/challenger
+
+As correções se acumulam durante a semana. Num dia fixo, o dono revisa os cliques e só então dispara um único retreino. O modelo novo (**challenger**) só substitui o atual (**champion**) se acertar mais num **conjunto de teste fixo**, separado por data e nunca usado no treino. É um teste de regressão, como nos testes automáticos: se piorou, não entra.
+
+### Viés de automação
+
+Quando o sistema acerta quase sempre, quem aprova passa a clicar "ok" sem olhar, e aí os erros passam. As defesas são duas:
+- mostrar o melhor quadro de cada caminhão, e não só o número;
+- conferir uma amostra das aprovações de vez em quando.
+
+### Perguntas de checagem
+
+<details>
+<summary>1. Por que os quadros do "buraco" de uma duplicata valem mais para o treino do que quadros em que o detector acertou?</summary>
+
+Porque eles são exemplos em que o modelo errou: o caminhão estava lá e ele não viu. O treino corrige o modelo onde ele erra. Os acertos ensinam pouco.
+</details>
+
+<details>
+<summary>2. Por que copiar os quadros no momento da correção?</summary>
+
+Porque o pipeline apaga `data/quadros` a cada execução. Se não forem copiados para `data/correcoes/` na hora, os quadros do erro somem antes do retreino.
+</details>
+
+<details>
+<summary>3. Por que retreinar uma vez por semana e não a cada correção?</summary>
+
+Por três motivos:
+- dá tempo de revisar os cliques errados antes que entrem no modelo;
+- na nuvem, a GPU só fica ligada no dia do treino;
+- cada versão do modelo pode ser comparada com a anterior num teste fixo.
+</details>
+
+<details>
+<summary>4. O que é champion/challenger e o que acontece se o modelo novo for pior?</summary>
+
+O champion é o modelo em uso, e o challenger é o recém-treinado. Os dois são avaliados no mesmo conjunto de teste fixo. Se o challenger não for melhor, ele é descartado e o champion continua. Um retreino ruim nunca chega a quem aprova.
+</details>
+
+<details>
+<summary>5. Por que a caixa interpolada é só um rascunho?</summary>
+
+Porque o caminhão não anda em linha reta com velocidade constante: ele freia, para na porteira e muda de tamanho na imagem. A interpolação dá um ponto de partida perto do certo, mas uma caixa frouxa ensinaria o modelo a errar. Por isso uma pessoa ajusta cada caixa antes do treino.
+</details>
